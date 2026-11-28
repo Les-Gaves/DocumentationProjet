@@ -1,0 +1,46 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#e8f0fe', 'primaryBorderColor': '#1a73e8', 'primaryTextColor': '#1f2937', 'lineColor': '#4b5563', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'fontFamily': 'Inter, Arial, sans-serif'}}}%%
+flowchart LR
+    subgraph Git["Sources (GitHub — branche main)"]
+        direction TB
+        RepoFront["<b>gave_shopping</b><br/>Flutter Web + Nginx<br/>Dockerfile · cloudbuild.yaml"]
+        RepoBack["<b>gave_backend</b><br/>Express + TypeScript + Prisma<br/>Dockerfile · cloudbuild.yaml"]
+    end
+
+    subgraph Build["Cloud Build (Triggers sur push main)"]
+        direction TB
+        CBFront["<b>Build Frontend</b><br/>1. docker build (Flutter → Nginx)<br/>2. docker push ($COMMIT_SHA, latest)<br/>3. gcloud run deploy"]
+        CBBack["<b>Build Backend</b><br/>1. docker build (prisma generate + tsc)<br/>2. docker push ($COMMIT_SHA, latest)<br/>3. gcloud run deploy"]
+    end
+
+    subgraph Registry["Artifact Registry (europe-west9)"]
+        AR["<b>gave-repo</b><br/>europe-west9-docker.pkg.dev/gave-64/gave-repo<br/>/frontend · /backend"]
+    end
+
+    subgraph Deploy["Production — Cloud Run (europe-west9 / Paris)"]
+        direction TB
+        CRFront["<b>gave-frontend</b><br/>min: 0 · max: 5 · conc: 80<br/>env: API_URL"]
+        CRBack["<b>gave-backend</b><br/>min: 0 · max: 8 · conc: 50<br/>SA: gave-backend-sa<br/>env: CORS_ORIGINS, DB_POOL_MAX=5"]
+    end
+
+    subgraph Config["Secrets & Migrations"]
+        direction TB
+        SM["<b>Secret Manager</b><br/>DATABASE_URL<br/>FIREBASE_PRIVATE_KEY"]
+        Mig["<b>Migrations Prisma</b><br/>prisma migrate deploy<br/>(exécutées hors démarrage)"]
+        SQL[("<b>Cloud SQL</b><br/>gave-bdd-dev")]
+    end
+
+    RepoFront -->|"Webhook push main"| CBFront
+    RepoBack -->|"Webhook push main"| CBBack
+
+    CBFront -->|"Push image"| AR
+    CBBack -->|"Push image"| AR
+
+    AR -.->|"Pull image"| CRFront
+    AR -.->|"Pull image"| CRBack
+
+    CBFront -->|"Deploy"| CRFront
+    CBBack -->|"Deploy"| CRBack
+
+    SM -.->|"Injection runtime"| CRBack
+    Mig -->|"Schéma & index"| SQL
+    CRBack -->|"Unix Socket"| SQL
