@@ -1,9 +1,9 @@
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#e8f0fe', 'primaryBorderColor': '#1a73e8', 'primaryTextColor': '#1f2937', 'lineColor': '#4b5563', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'fontFamily': 'Inter, Arial, sans-serif'}}}%%
 flowchart LR
-    Browser["Navigateur Web / Mobile<br/>(HTTPS)"]
+    Browser["<img src='https://api.iconify.design/mdi/web.svg?color=%231a73e8' width='26' height='26' /><br/><b>Navigateur Web / Mobile</b><br/>(HTTPS)"]
 
     subgraph External["Authentification"]
-        Firebase["Firebase Auth<br/>Email/Password + Google OAuth"]
+        Firebase["<img src='https://api.iconify.design/logos/firebase.svg' width='28' height='28' /><br/><b>Firebase Auth</b><br/>Email/Password + Google OAuth"]
     end
 
     subgraph GCP["Google Cloud Platform — Projet gave-64 (europe-west9 / Paris)"]
@@ -11,19 +11,19 @@ flowchart LR
 
         subgraph Compute["Cloud Run (Serverless · Autoscaling)"]
             direction TB
-            Front["<b>gave-frontend</b><br/>Nginx + Flutter Web SPA<br/>1 vCPU · 512 MiB<br/>min: 0 · max: 5 · conc: 80"]
-            Back["<b>gave-backend</b><br/>Express + TypeScript + Prisma<br/>1 vCPU · 512 MiB · pool max: 5<br/>min: 0 · max: 8 · conc: 50<br/>SA: gave-backend-sa"]
+            Front["<img src='https://api.iconify.design/logos/google-cloud-run.svg' width='24' height='24' /> <img src='https://api.iconify.design/logos/flutter.svg' width='22' height='22' /> <img src='https://api.iconify.design/logos/nginx.svg' width='22' height='22' /><br/><b>gave-frontend</b><br/>Nginx + Flutter Web SPA<br/>1 vCPU · 512 MiB<br/>min: 0 · max: 5 · conc: 80"]
+            Back["<img src='https://api.iconify.design/logos/google-cloud-run.svg' width='24' height='24' /> <img src='https://api.iconify.design/logos/nodejs-icon.svg' width='22' height='22' /> <img src='https://api.iconify.design/logos/prisma.svg' width='22' height='22' /><br/><b>gave-backend</b><br/>Express + TypeScript + Prisma<br/>1 vCPU · 512 MiB · pool max: 5<br/>min: 0 · max: 8 · conc: 50<br/>SA: gave-backend-sa"]
         end
 
         subgraph Data["Persistance, Stockage & Secrets"]
             direction TB
-            SQL[("<b>Cloud SQL PostgreSQL</b><br/>gave-bdd-dev (europe-west9)<br/>Auto-storage · Max 40 conn.")]
-            GCS[("<b>Cloud Storage</b><br/>Bucket: images_gave<br/>URLs signées V4 + Cache")]
-            SM["<b>Secret Manager</b><br/>DATABASE_URL<br/>FIREBASE_PRIVATE_KEY"]
+            SQL[("<img src='https://api.iconify.design/logos/postgresql.svg' width='26' height='26' /><br/><b>Cloud SQL PostgreSQL</b><br/>gave-bdd-dev (europe-west9)<br/>Auto-storage · Max 40 conn.")]
+            GCS[("<img src='https://api.iconify.design/simple-icons/googlecloudstorage.svg?color=%234285F4' width='26' height='26' /><br/><b>Cloud Storage</b><br/>Bucket: images_gave<br/>URLs signées V4 + Cache")]
+            SM["<img src='https://api.iconify.design/mdi/key-variant.svg?color=%23EA4335' width='26' height='26' /><br/><b>Secret Manager</b><br/>DATABASE_URL<br/>FIREBASE_PRIVATE_KEY"]
         end
 
         subgraph Obs["Observabilité"]
-            Mon["<b>Cloud Monitoring & Logging</b><br/>Instances · p95 · CPU/RAM · Erreurs"]
+            Mon["<img src='https://api.iconify.design/mdi/chart-line.svg?color=%2334A853' width='26' height='26' /><br/><b>Cloud Monitoring & Logging</b><br/>Instances · p95 · CPU/RAM · Erreurs"]
         end
     end
 
