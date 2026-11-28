@@ -1,0 +1,41 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#e8f0fe', 'primaryBorderColor': '#1a73e8', 'primaryTextColor': '#1f2937', 'lineColor': '#4b5563', 'clusterBkg': '#f8fafc', 'clusterBorder': '#cbd5e1', 'fontFamily': 'Inter, Arial, sans-serif'}}}%%
+flowchart LR
+    Browser["Navigateur Web / Mobile<br/>(HTTPS)"]
+
+    subgraph External["Authentification"]
+        Firebase["Firebase Auth<br/>Email/Password + Google OAuth"]
+    end
+
+    subgraph GCP["Google Cloud Platform — Projet gave-64 (europe-west9 / Paris)"]
+        direction LR
+
+        subgraph Compute["Cloud Run (Serverless · Autoscaling)"]
+            direction TB
+            Front["<b>gave-frontend</b><br/>Nginx + Flutter Web SPA<br/>1 vCPU · 512 MiB<br/>min: 0 · max: 5 · conc: 80"]
+            Back["<b>gave-backend</b><br/>Express + TypeScript + Prisma<br/>1 vCPU · 512 MiB · pool max: 5<br/>min: 0 · max: 8 · conc: 50<br/>SA: gave-backend-sa"]
+        end
+
+        subgraph Data["Persistance, Stockage & Secrets"]
+            direction TB
+            SQL[("<b>Cloud SQL PostgreSQL</b><br/>gave-bdd-dev (europe-west9)<br/>Auto-storage · Max 40 conn.")]
+            GCS[("<b>Cloud Storage</b><br/>Bucket: images_gave<br/>URLs signées V4 + Cache")]
+            SM["<b>Secret Manager</b><br/>DATABASE_URL<br/>FIREBASE_PRIVATE_KEY"]
+        end
+
+        subgraph Obs["Observabilité"]
+            Mon["<b>Cloud Monitoring & Logging</b><br/>Instances · p95 · CPU/RAM · Erreurs"]
+        end
+    end
+
+    Browser -->|"HTTPS SPA + /config.json"| Front
+    Browser -->|"HTTPS REST API + Bearer JWT"| Back
+    Browser -->|"Login / JWT"| Firebase
+    Browser -->|"GET / PUT (Signed URL V4)"| GCS
+
+    Back -->|"Unix Socket /cloudsql/..."| SQL
+    Back -->|"Signature V4 (IAM)"| GCS
+    Back -.->|"Injection runtime"| SM
+    Back -->|"Vérification JWT"| Firebase
+
+    Compute -.->|"Logs & Métriques"| Mon
+    SQL -.->|"Métriques DB"| Mon
