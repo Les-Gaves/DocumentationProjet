@@ -1,0 +1,59 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#e8f0fe', 'primaryBorderColor': '#1a73e8', 'primaryTextColor': '#1f2937', 'lineColor': '#4b5563', 'fontFamily': 'Inter, Arial, sans-serif'}}}%%
+erDiagram
+    categories {
+        int id PK "SERIAL"
+        string name "NOT NULL"
+        timestamp created_at "DEFAULT now()"
+    }
+
+    articles {
+        int id PK "SERIAL"
+        string name "NOT NULL"
+        int category_id FK "INDEX (nullable)"
+        text description
+        varchar image_path "VARCHAR(255) GCS path"
+        decimal price "DECIMAL(10,2) DEFAULT 0"
+        int stock "DEFAULT 0"
+        timestamp created_at "DEFAULT now()"
+    }
+
+    users {
+        string id PK "Firebase UID"
+        string first_name
+        string last_name
+        string phone
+        string email UK "UNIQUE NOT NULL"
+        user_role role "user | admin (DEFAULT user)"
+        timestamp created_at "DEFAULT now()"
+    }
+
+    carts {
+        int id PK "SERIAL"
+        string user_id FK "INDEX (nullable)"
+        timestamp created_at "DEFAULT now()"
+    }
+
+    cart_items {
+        int id PK "SERIAL"
+        int cart_id FK "INDEX NOT NULL"
+        int article_id FK "NOT NULL"
+        int quantity "DEFAULT 1"
+    }
+
+    orders {
+        int id PK "SERIAL"
+        string user_id FK "INDEX NOT NULL"
+        int cart_id FK,UK "UNIQUE NOT NULL"
+        order_status status "pending|paid|processing|shipped|delivered|cancelled|refunded"
+        decimal total_amount "DECIMAL(10,2) NOT NULL"
+        text shipping_address
+        timestamp ordered_at "DEFAULT now()"
+        timestamp validated_at "Nullable"
+    }
+
+    categories ||--o{ articles : "categorizes"
+    users ||--o{ carts : "owns"
+    carts ||--o{ cart_items : "contains"
+    articles ||--o{ cart_items : "referenced in"
+    users ||--o{ orders : "places"
+    carts ||--o| orders : "converts to"
