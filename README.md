@@ -2,8 +2,8 @@
 
 > **Cours** : ING3 – ICC – Cloud Infrastructures (2026–2027)  
 > **Sujet** : Assignment Brief 1 – *Scalable Web Application Deployment*  
-> **Projet GCP** : `gave-64` (région **`europe-west9`** – Paris, France)
-> **Membre** : Capblancq Sylvain - Grille Lina - Lahon-Lahitte Loris - Lesbarrères Emma - Marco Oihana 
+> **Projet GCP** : `gave-64` (région **`europe-west9`** – Paris, France)\
+> **Membres** : Capblancq Sylvain - Grille Lina - Lahon-Lahitte Loris - Lesbarrères Emma - Marco Oihana 
 
 ---
 
