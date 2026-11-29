@@ -181,19 +181,122 @@ curl -sI -H "Origin: https://gave-frontend-190425491239.europe-west9.run.app" \
 - **Index PostgreSQL** : 4 index dédiés sur les clés étrangères (`articles.category_id`, `carts.user_id`, `cart_items.cart_id`, `orders.user_id`).
 
 ### 6.3 Tests de charge (`k6`) & Cloud Monitoring
-Des scénarios `k6` sont disponibles dans `gave_backend/loadtest/` (`k6-load.js` jusqu'à 200 req/s, `k6-stress.js` paramétrable) :
-```bash
-docker run --rm -i \
-  -e BASE_URL=https://gave-backend-190425491239.europe-west9.run.app \
-  grafana/k6 run - < gave_backend/loadtest/k6-load.js
-```
-Métriques suivies dans **Cloud Monitoring** (`service_name = gave-backend`) :
-- `run.googleapis.com/container/instance_count` (montée en charge puis *scale-in* vers 0)
-- `run.googleapis.com/request_count` & `request_latencies` (p50 / p95 / p99)
-- `run.googleapis.com/container/cpu/utilizations` & `memory/utilizations`
-- `cloudsql.googleapis.com/database/postgresql/num_backends` & `database/cpu/utilization`
 
-*(Insérer ici les captures d'écran du dashboard Cloud Monitoring et le résumé de sortie `k6` après exécution sur `europe-west9`.)*
+Deux scénarios `k6` sont fournis dans `gave_backend/loadtest/` :
+
+- `k6-load.js` : montée de 10 à 200 req/s (14 min) ;
+- `k6-stress.js` : montée jusqu'à un pic paramétrable avec `PEAK` (13 min).
+
+Les deux scénarios visent les routes publiques de l'API : `/api/articles` (50 %), `/api/categories` (30 %), `/health` (10 %) et `/` (10 %). Seuils de validation : moins de 1 à 2 % d'erreurs et p95 inférieur à 800 à 1000 ms.
+
+Les tests sont lancés depuis Cloud Shell :
+
+```bash
+# Test 1 : jusqu'à 200 req/s
+docker run --rm -i \
+  -e BASE_URL=https://gave-backend-190425491239.europe-west1.run.app \
+  grafana/k6 run - < gave_backend/loadtest/k6-load.js
+
+# Test 2 : pic à 800 req/s
+docker run --rm -i \
+  -e BASE_URL=https://gave-backend-190425491239.europe-west1.run.app \
+  -e PEAK=800 \
+  grafana/k6 run - < gave_backend/loadtest/k6-stress.js
+```
+
+**Configuration testée** : Cloud Run avec concurrency 50, `min-instances` 0, `max-instances` 8, 1 vCPU, 512 MiB, et `connection_limit=5` côté Prisma.
+
+#### Métriques suivies (Cloud Monitoring, `service_name = gave-backend`)
+
+* `run.googleapis.com/container/instance_count` : montée en charge puis scale-in vers 0
+* `run.googleapis.com/request_count` et `request_latencies` (p50 / p95 / p99)
+* `run.googleapis.com/container/cpu/utilizations` et `memory/utilizations`
+* `cloudsql.googleapis.com/database/postgresql/num_backends` et `database/cpu/utilization`
+
+#### Résultats
+
+| Mesure | Test 1 (200 req/s) | Test 2 (800 req/s) |
+|---|---|---|
+| Requêtes envoyées | 93 299 | 366 299 |
+| Erreurs | 0 % | 0 % |
+| Latence moyenne / médiane (k6) | 21 ms / 18 ms | 21 ms / 17 ms |
+| Latence p95 (k6) | 46 ms | 44 ms |
+| Instances actives (max) | 1 | 4 |
+| CPU Cloud Run (pic) | environ 57 % | environ 88 % pendant la montée, environ 56 % ensuite |
+| Mémoire Cloud Run (pic) | environ 27 % | environ 36 % |
+| Connexions Cloud SQL (pic) | 5 | 20 |
+| CPU Cloud SQL (pic) | environ 12 % | environ 24 % |
+
+#### Captures Cloud Monitoring
+
+**Figure 1 : Requêtes par seconde**
+
+![Requêtes par seconde](graphics/public_routes/01-requetes-par-seconde.png)
+
+Les deux tests sont visibles : le test 1 monte à environ 200 req/s (vers 22h55–23h10), le test 2 à environ 800 req/s (vers 23h35–23h50), pic tenu pendant environ 4 minutes. Toutes les réponses sont en code 200.
+
+**Figure 2 : Instances Cloud Run actives et inactives**
+
+![Instances actives](graphics/public_routes/02-instances.png)
+
+Pendant le test 1, une seule instance est active. Pendant le test 2, le nombre d'instances actives passe de 1 à 2, puis à 4, au rythme de la montée en charge. Après la fin de la charge, elles passent à l'état *idle* puis retombent à 0 environ 15 minutes plus tard (scale-in avec `min-instances = 0`).
+
+**Figure 3 : Latence des requêtes (p50 / p95 / p99)**
+
+![Latence](graphics/public_routes/03-latence.png)
+
+La latence reste stable quand le débit est multiplié par 4 : p50 d'environ 10 à 15 ms, p95 d'environ 40 à 45 ms. Les valeurs élevées à gauche (environ 800 ms) correspondent à des démarrages à froid avec très peu de trafic avant le test 1. Les pics de p99 (environ 250 ms) au début du test 2 coïncident avec l'ajout d'instances.
+
+**Figure 4 : CPU Cloud Run**
+
+![CPU Cloud Run](graphics/public_routes/04-cpu-cloud-run.png)
+
+Le CPU monte à environ 57 % avec une instance (test 1). Pendant le test 2, il atteint environ 88 % pendant la montée, puis retombe autour de 56 % une fois les instances supplémentaires démarrées. Les trous entre les deux tests correspondent à l'absence d'instance, donc de données.
+
+**Figure 5 : Mémoire Cloud Run**
+
+![Mémoire Cloud Run](graphics/public_routes/05-memoire-cloud-run.png)
+
+La mémoire reste entre 25 et 36 % des 512 MiB, sans dérive : le CPU est la ressource limitante, pas la mémoire.
+
+**Figure 6 : Connexions Cloud SQL**
+
+![Connexions Cloud SQL](graphics/public_routes/06-connexions-cloud-sql.png)
+
+Le nombre de connexions suit le nombre d'instances : environ 5 pour 1 instance (test 1), 20 pour 4 instances (test 2), soit `instances × connection_limit (5)`. Avec 8 instances, le maximum serait de 40.
+
+**Figure 7 : CPU Cloud SQL**
+
+![CPU Cloud SQL](graphics/public_routes/07-cpu-cloud-sql.png)
+
+Le CPU de la base atteint environ 12 % (test 1) puis environ 24 % (test 2) : Cloud SQL est loin de la saturation.
+
+**Figure 8 : Résumé `k6` du test 1 (200 req/s)**
+
+![Résumé k6 test 1](graphics/public_routes/08-k6-test1.png)
+
+93 299 requêtes, 0 % d'erreurs, p95 de 46 ms.
+
+**Figure 9 : Résumé `k6` du test 2 (800 req/s)**
+
+![Résumé k6 test 2](graphics/public_routes/09-k6-test2.png)
+
+366 299 requêtes, 0 % d'erreurs, p95 de 43,5 ms, et aucune itération abandonnée : le générateur de charge n'a pas été saturé.
+#### Analyse
+
+- **Autoscaling horizontal** : à 200 req/s, une seule instance suffit (CPU à environ 57 %). À 800 req/s, Cloud Run passe de 1 à 4 instances au rythme de la montée en charge, et le CPU par instance retombe autour de 56 % une fois les instances ajoutées. Le plafond de 8 instances n'a pas été atteint.
+- **Latence stable** : le p95 reste d'environ 45 ms quand le débit est multiplié par 4. Les pics de p99 (environ 250 ms) coïncident avec le démarrage de nouvelles instances (cold starts).
+- **Protection de la base** : le nombre de connexions Cloud SQL suit le nombre d'instances (4 instances × `connection_limit=5` = 20). Avec 8 instances, on resterait à 40 connexions au maximum, ce qui doit rester inférieur à `max_connections`. Le CPU de Cloud SQL reste sous 25 %.
+- **Ressources** : la mémoire reste sous 36 % des 512 MiB, sans dérive. Le CPU est donc la ressource limitante.
+- **Scale-in** : après la fin de la charge, les instances passent à l'état *idle*, puis retombent à 0 environ 15 minutes plus tard (`min-instances = 0`).
+- **Capacité estimée** : environ 200 req/s par instance, soit une capacité théorique d'environ 1600 req/s à 8 instances. Cette valeur est une extrapolation, pas une mesure.
+
+#### Limites
+
+- Seules des routes publiques en lecture ont été testées. Les routes authentifiées et les écritures (panier, commandes), plus lourdes pour la base, ne sont pas couvertes.
+- Le générateur de charge est unique (Cloud Shell, une seule région) : au-delà de quelques centaines de req/s, il peut devenir le facteur limitant.
+- La saturation de Cloud Run (erreurs 429/503) n'a pas été atteinte, donc la limite réelle de l'API n'est pas mesurée.
+- Cloud Run (`europe-west1`) et Cloud SQL (`europe-west9`) sont dans deux régions différentes, ce qui ajoute une latence réseau à chaque requête SQL.
 
 ---
 
