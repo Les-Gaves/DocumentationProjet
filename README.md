@@ -59,13 +59,13 @@ L'ensemble des ressources compute et persistance est colocalisé dans la région
   - `20261024130745_init` : création des 6 tables (`categories`, `articles`, `users`, `carts`, `cart_items`, `orders`), contraintes PK/FK/UNIQUE et enums (`user_role`, `order_status`).
   - `20261030000000_drop_category_status` : suppression de l'enum inutilisé.
   - `20261128090900_add_indexes` : ajout idempotent des 4 index sur les clés étrangères fréquemment requêtées (`articles.category_id`, `carts.user_id`, `cart_items.cart_id`, `orders.user_id`).
-- **Données d'exemple (seed)** : le script de peuplement (catégories et articles eaux vives) est fourni dans `gave_backend/prisma/` et peut être appliqué après les migrations :
+- **Données d'exemple (seed)** : le script de peuplement (catégories et articles eaux vives) est fourni dans `gave_backend/` et peut être appliqué après les migrations :
   ```bash
   # Application des migrations
   npx prisma migrate deploy
 
   # Chargement des données d'exemple (selon le script SQL ou TS)
-  psql "$DATABASE_URL" -f prisma/seed.sql
+  psql "$DATABASE_URL" -f seed.sql
   ```
 
 ---
