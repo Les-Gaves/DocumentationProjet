@@ -18,6 +18,8 @@
 | **Backend API (Cloud Run)** | https://gave-backend-190425491239.europe-west9.run.app | Node.js / Express + TypeScript + Prisma ORM sur **Cloud Run** (`europe-west9`) |
 | **Healthcheck API** | https://gave-backend-190425491239.europe-west9.run.app/health | Vérifie en direct la connectivité **Cloud SQL** et **Cloud Storage** |
 
+> **Note pour l'évaluation :** afin de maîtriser les coûts GCP, l'instance Cloud SQL (`gave-bdd-dev`) est mise en pause hors période d'évaluation (les services Cloud Run restent en *scale-to-zero* sans coût). Voir la [procédure de redémarrage](#mise-en-pause--redémarrage-pour-lévaluation) en section 7 pour la relancer en un clic.
+
 ### Fonctionnalités implémentées
 - **Catalogue public** : consultation des articles et filtrage par catégorie, recherche desktop et mobile, détail produit avec stock en temps réel.
 - **Authentification & RBAC** : inscription/connexion Email + Mot de passe et **Google Sign-In** via **Firebase Authentication**, synchronisation profil en base (`POST /api/users/sync`), rôles `user` et `admin`.
@@ -303,17 +305,34 @@ Le CPU de la base atteint environ 12 % (test 1) puis environ 24 % (test 2) : Clo
 ## 7. Gestion des ressources & procédure de nettoyage (Cleanup)
 
 ### Bonnes pratiques appliquées
-- **Scale-to-zero** (`--min-instances 0`) et `--cpu-throttling` sur les deux services Cloud Run.
+- **Scale-to-zero** (`--min-instances 0`) et `--cpu-throttling` sur les deux services Cloud Run (coût nul hors trafic, réveil automatique à la première requête).
 - Plafonnement strict de `--max-instances` (`5` et `8`).
 - Suppression des anciens services `europe-west1` et des triggers Cloud Build inutilisés.
-- Arrêt de l'instance Cloud SQL hors périodes de développement/démo :
-  ```bash
-  # Mettre en pause Cloud SQL (évite la facturation compute)
-  gcloud sql instances patch gave-bdd-dev --activation-policy=NEVER
+- Arrêt de l'instance Cloud SQL (`gave-bdd-dev`) hors périodes de développement/évaluation pour interrompre la facturation compute (CPU/RAM).
 
-  # Redémarrer avant une démo ou l'évaluation
-  gcloud sql instances patch gave-bdd-dev --activation-policy=ALWAYS
+### Mise en pause & redémarrage pour l'évaluation
+Le compte correcteur dispose des rôles `roles/viewer` (inspection du projet) et `roles/cloudsql.editor` (démarrage/arrêt de l'instance Cloud SQL uniquement, sans droit de suppression).
+
+- **Redémarrer la base avant les tests** :
+  - **Console GCP** : projet `gave-64` → **SQL** → `gave-bdd-dev` → cliquer sur **Start** (attendre ~1 à 2 min que le statut passe à *Runnable*).
+  - **Ou via Cloud Shell / CLI** :
+    ```bash
+    gcloud sql instances patch gave-bdd-dev \
+      --project=gave-64 \
+      --activation-policy=ALWAYS
+    ```
+- **Vérifier que l'application est prête** (Cloud Run se réveille automatiquement) :
+  ```bash
+  curl -s https://gave-backend-190425491239.europe-west9.run.app/health
   ```
+- **Remettre en pause après l'évaluation** :
+  - **Console GCP** : **SQL** → `gave-bdd-dev` → **Stop**
+  - **Ou via CLI** :
+    ```bash
+    gcloud sql instances patch gave-bdd-dev \
+      --project=gave-64 \
+      --activation-policy=NEVER
+    ```
 
 ### Nettoyage complet en fin de projet
 ```bash
